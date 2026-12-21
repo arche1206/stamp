@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C# 컴파일 STAMP CARD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #0a0a0a; min-height: 100%; }
+  body { display: flex; justify-content: center; align-items: flex-start; }
+
+  /* 원본 이미지 비율(940x1674) 그대로, 화면에 꽉 차게 */
+  .card {
+    position: relative;
+    width: min(100vw, calc(100dvh * 940 / 1674));
+    aspect-ratio: 940 / 1674;
+    background: url("card.jpg") center / cover no-repeat;
+    container-type: inline-size;
+    font-family: "DotGothic16", "Courier New", monospace;
+    color: #5dff2e;
+  }
+
+  /* 스탬프 칸 (이미지 위 칸 위치에 맞춤, % = 원본 픽셀 기준) */
+  .slot {
+    position: absolute;
+    width: 28.72%;
+    aspect-ratio: 270 / 270;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .stamp {
+    display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 1.6cqw 2.4cqw;
+    border: 0.8cqw solid #5dff2e;
+    border-radius: 1.2cqw;
+    background: rgba(10, 30, 5, 0.75);
+    transform: rotate(-12deg);
+    text-shadow: 0 0 1.5cqw #5dff2e;
+    box-shadow: 0 0 2.5cqw rgba(93, 255, 46, 0.55), inset 0 0 1.5cqw rgba(93, 255, 46, 0.35);
+  }
+  .stamp .big   { font-size: 5.6cqw; letter-spacing: 0.3cqw; line-height: 1.1; }
+  .stamp .small { font-size: 2.3cqw; opacity: 0.85; }
+  .slot.on .stamp { display: flex; }
+  .slot.new .stamp { animation: pop .55s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop {
+    0%   { transform: scale(2.4) rotate(-12deg); opacity: 0; }
+    100% { transform: scale(1)   rotate(-12deg); opacity: 1; }
+  }
+
+  /* 이미지에 박혀 있는 status 글씨를 덮고 실제 값으로 표시 */
+  .status {
+    position: absolute;
+    left: 7.02%; top: 92.11%;
+    width: 67.23%; height: 4.30%;
+    background: #152412;
+    padding-left: 1.6cqw;
+    display: flex; flex-direction: column; justify-content: center;
+    font-size: 2.55cqw; line-height: 1.35;
+    white-space: nowrap; overflow: hidden;
+  }
+  .status .hl   { color: #c6ff9e; text-shadow: 0 0 1cqw #5dff2e; }
+  .status .warn { color: #ffd84a; }
+  .blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="status">
+      <div id="line1">&gt; status : waiting for stamps...</div>
+      <div id="line2">&gt; progress : [ . . . . . . ] 0/6</div>
+    </div>
+  </div>
+
+<script>
+  // ===== 설정 =====
+  const KEY = "festival2026";         // 직원 QR 주소에 붙는 암호 (?k=이 값)  ← 꼭 바꾸기!
+  const COOLDOWN_SEC = 120;           // 연속 적립 방지 (초)
+  const COOKIE_DAYS = 3;              // 쿠키 유지 기간
+  // ================
+
+  const TOTAL = 6;
+  // 이미지 속 6칸 위치 (left%, top%)
+  const SLOTS = [
+    [11.49, 34.23], [45.00, 34.23],
+    [11.49, 53.05], [45.00, 53.05],
+    [11.49, 71.98], [45.00, 71.98],
+  ];
+
+  function getCookie(name) {
+    const m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function setCookie(name, value) {
+    document.cookie = name + "=" + encodeURIComponent(value) +
+      "; max-age=" + (COOKIE_DAYS * 86400) + "; path=/; SameSite=Lax";
+  }
+
+  let count = Math.min(TOTAL, parseInt(getCookie("stamps") || "0", 10) || 0);
+  const last = parseInt(getCookie("lastStamp") || "0", 10) || 0;
+  let justAdded = false;
+  let statusHTML = "&gt; status : waiting for stamps<span class='blink'>...</span>";
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("k") === KEY) {
+    const now = Date.now();
+    const left = Math.ceil((last + COOLDOWN_SEC * 1000 - now) / 1000);
+    if (count >= TOTAL) {
+      // 이미 다 모음
+    } else if (left > 0) {
+      statusHTML = "&gt; status : <span class='warn'>cooldown... " + left + "초 뒤 다시</span>";
+    } else {
+      count++;
+      setCookie("stamps", count);
+      setCookie("lastStamp", now);
+      justAdded = true;
+      statusHTML = "&gt; status : <span class='hl'>stamp compiled! ✓</span>";
+    }
+    // 새로고침으로 또 찍히지 않게 주소에서 암호 제거
+    history.replaceState(null, "", location.pathname);
+  }
+  if (count >= TOTAL) {
+    statusHTML = "&gt; status : <span class='hl'>ALL CLEAR! 부스에 보여주세요</span>";
+  }
+
+  // 스탬프 그리기
+  const card = document.getElementById("card");
+  SLOTS.forEach(([x, y], i) => {
+    const s = document.createElement("div");
+    s.className = "slot";
+    s.style.left = x + "%";
+    s.style.top = y + "%";
+    s.innerHTML = "<div class='stamp'><span class='big'>CLEAR</span><span class='small'>build success</span></div>";
+    if (i < count) s.classList.add("on");
+    if (justAdded && i === count - 1) s.classList.add("new");
+    card.appendChild(s);
+  });
+
+  // 상태줄
+  const bar = Array.from({ length: TOTAL }, (_, i) => i < count ? "<span class='hl'>■</span>" : ".").join(" ");
+  document.getElementById("line1").innerHTML = statusHTML;
+  document.getElementById("line2").innerHTML = "&gt; progress : [ " + bar + " ] " + count + "/" + TOTAL;
+</script>
+</body>
+</html>
