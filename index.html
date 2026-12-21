@@ -7,51 +7,274 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { background: #0a0a0a; min-height: 100%; }
-  body { display: flex; justify-content: center; align-items: flex-start; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #0a0a0a; min-height: 100%; overflow-x: hidden; }
+  body { display: flex; justify-content: center; align-items: flex-start; user-select: none; -webkit-user-select: none; }
+
+  :root { --g: #5dff2e; --g2: #c6ff9e; --g3: #8dff6a; }
 
   /* 원본 이미지 비율(940x1674) 그대로, 화면에 꽉 차게 */
   .card {
     position: relative;
     width: min(100vw, calc(100dvh * 940 / 1674));
     aspect-ratio: 940 / 1674;
-    background: url("card.jpg") center / cover no-repeat;
+    background: url("card.jpg") center / 100% 100% no-repeat;
     container-type: inline-size;
     font-family: "DotGothic16", "Courier New", monospace;
-    color: #5dff2e;
+    color: var(--g);
+    overflow: hidden;
+    animation: boot .7s steps(1) both;
   }
 
-  /* 스탬프 칸 (이미지 위 칸 위치에 맞춤, % = 원본 픽셀 기준) */
+  /* ---------- 부팅 글리치 ---------- */
+  @keyframes boot {
+    0%   { opacity: 0; }
+    10%  { opacity: 1; clip-path: inset(0 0 85% 0); transform: translateX(-2%); filter: hue-rotate(60deg); }
+    25%  { clip-path: inset(40% 0 30% 0); transform: translateX(2%); }
+    40%  { clip-path: inset(10% 0 55% 0); transform: translateX(-1%); filter: none; }
+    55%  { clip-path: inset(0 0 0 0); transform: none; opacity: .6; }
+    70%  { opacity: 1; }
+    80%  { opacity: .8; }
+    100% { opacity: 1; clip-path: none; transform: none; filter: none; }
+  }
+
+  /* ---------- CRT 스캔라인 + 깜빡임 ---------- */
+  .card::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 30;
+    background:
+      repeating-linear-gradient(to bottom, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45) 100%);
+    animation: flicker 4s infinite;
+  }
+  @keyframes flicker {
+    0%, 100% { opacity: 1; } 47% { opacity: 1; } 48% { opacity: .75; } 49% { opacity: 1; }
+    82% { opacity: 1; } 83% { opacity: .85; } 84% { opacity: 1; }
+  }
+  .scanbar {
+    position: absolute; left: 0; right: 0; height: 8%; z-index: 29; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgba(93,255,46,.07), transparent);
+    animation: scan 5s linear infinite;
+  }
+  @keyframes scan { from { top: -10%; } to { top: 110%; } }
+
+  /* ---------- 랜덤 글리치 조각 ---------- */
+  .slice {
+    position: absolute; inset: 0; z-index: 4; pointer-events: none;
+    background: inherit; opacity: 0;
+  }
+  .slice.r { mix-blend-mode: screen; filter: hue-rotate(-90deg) saturate(3); }
+  .slice.b { mix-blend-mode: screen; filter: hue-rotate(90deg) saturate(3); }
+
+  /* ---------- 매트릭스 비 ---------- */
+  #rain {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 2; pointer-events: none; opacity: 0; transition: opacity 1.5s;
+  }
+  #rain.on { opacity: .3; }
+
+  /* ---------- "> _" 프롬프트 자리에 명령어 타이핑 ---------- */
+  .prompt {
+    position: absolute; z-index: 6;
+    left: 10.4%; top: 29.4%; height: 3%;
+    display: flex; align-items: center;
+    font-size: 3.1cqw; color: var(--g);
+    text-shadow: 0 0 1cqw rgba(93,255,46,.7);
+    white-space: nowrap;
+  }
+  .prompt::before {            /* 이미지에 있는 밑줄 커서 가리기 */
+    content: ""; position: absolute; left: -0.3cqw; top: 15%; width: 3.6cqw; height: 85%;
+    background: #111; z-index: -1;
+  }
+  .prompt .cur { display: inline-block; width: 1.7cqw; height: 3cqw; background: var(--g); margin-left: .4cqw;
+    box-shadow: 0 0 1cqw var(--g); animation: blink 1s steps(1) infinite; }
+
+  /* ---------- 스탬프 칸 ---------- */
   .slot {
-    position: absolute;
-    width: 28.72%;
-    aspect-ratio: 270 / 270;
+    position: absolute; z-index: 5;
+    width: 28.72%; aspect-ratio: 1;
     display: flex; align-items: center; justify-content: center;
   }
+  .slot.next::before {
+    content: ""; position: absolute; inset: 4%;
+    border-radius: 7%;
+    box-shadow: inset 0 0 3cqw rgba(93,255,46,.55), 0 0 2.5cqw rgba(93,255,46,.45);
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  .slot.next::after {
+    content: "> waiting_"; position: absolute; bottom: 12%;
+    font-size: 2.3cqw; color: var(--g3); text-shadow: 0 0 1cqw var(--g);
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes breathe { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+
+  /* 빈 칸 위를 지나가는 레이저 스캔 */
+  .slot:not(.on) .laser {
+    position: absolute; left: 10%; right: 10%; height: 0.4cqw;
+    background: linear-gradient(90deg, transparent, var(--g), transparent);
+    box-shadow: 0 0 1.5cqw var(--g);
+    opacity: .5; animation: laser 2.6s ease-in-out infinite;
+  }
+  .slot.on .laser { display: none; }
+  @keyframes laser { 0%,100% { top: 15%; } 50% { top: 85%; } }
+
   .stamp {
-    display: none;
+    display: none; position: relative;
     flex-direction: column; align-items: center; justify-content: center;
     padding: 1.6cqw 2.4cqw;
-    border: 0.8cqw solid #5dff2e;
+    border: 0.8cqw solid var(--g);
     border-radius: 1.2cqw;
-    background: rgba(10, 30, 5, 0.75);
+    background: rgba(10, 30, 5, 0.78);
     transform: rotate(-12deg);
-    text-shadow: 0 0 1.5cqw #5dff2e;
-    box-shadow: 0 0 2.5cqw rgba(93, 255, 46, 0.55), inset 0 0 1.5cqw rgba(93, 255, 46, 0.35);
+    text-shadow: 0 0 1.5cqw var(--g);
+    box-shadow: 0 0 2.5cqw rgba(93,255,46,.55), inset 0 0 1.5cqw rgba(93,255,46,.35);
+    animation: glow 2.8s ease-in-out infinite;
+    overflow: hidden;
   }
   .stamp .big   { font-size: 5.6cqw; letter-spacing: 0.3cqw; line-height: 1.1; }
   .stamp .small { font-size: 2.3cqw; opacity: 0.85; }
   .slot.on .stamp { display: flex; }
-  .slot.new .stamp { animation: pop .55s cubic-bezier(.2,1.6,.4,1); }
-  @keyframes pop {
-    0%   { transform: scale(2.4) rotate(-12deg); opacity: 0; }
-    100% { transform: scale(1)   rotate(-12deg); opacity: 1; }
+  /* 도장 위로 지나가는 반짝임 */
+  .stamp::after {
+    content: ""; position: absolute; top: -50%; bottom: -50%; width: 30%;
+    background: linear-gradient(90deg, transparent, rgba(198,255,158,.45), transparent);
+    transform: skewX(-20deg); left: -60%;
+    animation: shine 4s ease-in-out infinite;
+  }
+  .slot:nth-of-type(2) .stamp::after { animation-delay: .4s; }
+  .slot:nth-of-type(3) .stamp::after { animation-delay: .8s; }
+  .slot:nth-of-type(4) .stamp::after { animation-delay: 1.2s; }
+  .slot:nth-of-type(5) .stamp::after { animation-delay: 1.6s; }
+  .slot:nth-of-type(6) .stamp::after { animation-delay: 2s; }
+  @keyframes shine { 0%, 60% { left: -60%; } 85%, 100% { left: 130%; } }
+  @keyframes glow {
+    0%,100% { box-shadow: 0 0 2cqw rgba(93,255,46,.45), inset 0 0 1.2cqw rgba(93,255,46,.3); }
+    50%     { box-shadow: 0 0 4cqw rgba(93,255,46,.8),  inset 0 0 2cqw rgba(93,255,46,.5); }
   }
 
-  /* 이미지에 박혀 있는 status 글씨를 덮고 실제 값으로 표시 */
+  /* 탭하면 도장이 다시 지직 */
+  .card .slot.on.tap .stamp { animation: tapglitch .35s steps(3); }
+  @keyframes tapglitch {
+    0%   { transform: rotate(-12deg) translate(-3%, 0); filter: hue-rotate(90deg); }
+    50%  { transform: rotate(-12deg) translate(3%, 1%) scale(1.08); filter: hue-rotate(-90deg); }
+    100% { transform: rotate(-12deg); filter: none; }
+  }
+
+  /* 새로 찍히는 도장: 쾅 */
+  .slot.new .stamp { animation: slam .5s cubic-bezier(.2,1.5,.4,1) both, glow 2.8s ease-in-out .5s infinite; }
+  @keyframes slam {
+    0%   { transform: scale(3) rotate(-30deg); opacity: 0; filter: blur(3px); }
+    60%  { transform: scale(.9) rotate(-10deg); opacity: 1; filter: none; }
+    100% { transform: scale(1) rotate(-12deg); }
+  }
+  .slot.new .big { animation: textglitch .6s steps(2) .45s 2; }
+  @keyframes textglitch {
+    0%   { text-shadow: -0.6cqw 0 #ff2e6d, 0.6cqw 0 #2ee8ff; }
+    50%  { text-shadow: 0.6cqw 0 #ff2e6d, -0.6cqw 0 #2ee8ff; transform: translateX(.5cqw); }
+    100% { text-shadow: 0 0 1.5cqw var(--g); transform: none; }
+  }
+
+  .ring {
+    position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1;
+    border: 0.6cqw solid var(--g); border-radius: 50%;
+    transform: translate(-50%, -50%) scale(.2); opacity: 1;
+    animation: ring .7s ease-out forwards; pointer-events: none;
+  }
+  .ring.r2 { animation-delay: .12s; opacity: 0; animation-fill-mode: both; }
+  @keyframes ring {
+    from { transform: translate(-50%, -50%) scale(.2); opacity: 1; }
+    to   { transform: translate(-50%, -50%) scale(4); opacity: 0; border-width: 0.1cqw; }
+  }
+
+  .bit {
+    position: absolute; left: var(--x, 50%); top: var(--y, 50%); z-index: 25;
+    font-size: var(--fs, 3cqw); color: var(--g3); text-shadow: 0 0 1cqw var(--g);
+    pointer-events: none;
+    animation: fly var(--dur, .9s) cubic-bezier(.1,.7,.3,1) forwards;
+  }
+  @keyframes fly {
+    from { transform: translate(-50%, -50%); opacity: 1; }
+    to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)); opacity: 0; }
+  }
+
+  .flash { position: absolute; inset: 0; z-index: 26; pointer-events: none; background: var(--g); opacity: 0; }
+  .flash.go  { animation: flash .45s ease-out; }
+  .flash.err { background: #ff3b3b; }
+  @keyframes flash { 0% { opacity: .35; } 100% { opacity: 0; } }
+  .card.shake { animation: shake .4s; }
+  @keyframes shake {
+    0%,100% { transform: none; }
+    20% { transform: translate(-1.2%, .6%); }
+    40% { transform: translate(1%, -.8%); }
+    60% { transform: translate(-.6%, .4%); }
+    80% { transform: translate(.4%, -.2%); }
+  }
+
+  /* ---------- 컴파일 터미널 팝업 ---------- */
+  .term {
+    position: absolute; z-index: 24;
+    left: 6%; width: 76%; top: 40%;
+    background: rgba(4, 12, 3, .94);
+    border: 0.5cqw solid var(--g);
+    box-shadow: 0 0 5cqw rgba(93,255,46,.5), inset 0 0 3cqw rgba(93,255,46,.15);
+    font-size: 3cqw; line-height: 1.55;
+    color: var(--g3);
+    animation: termIn .25s steps(3) both;
+  }
+  .term.err { border-color: #ff4b4b; box-shadow: 0 0 5cqw rgba(255,75,75,.5); color: #ff9c9c; }
+  .term .bar {
+    background: var(--g); color: #061; padding: .4cqw 2cqw; font-size: 2.4cqw;
+    display: flex; justify-content: space-between;
+  }
+  .term.err .bar { background: #ff4b4b; color: #300; }
+  .term .body { padding: 2cqw 2.6cqw 2.6cqw; min-height: 24cqw; white-space: pre; }
+  .term .ok   { color: var(--g2); text-shadow: 0 0 1.2cqw var(--g); }
+  .term .dim  { opacity: .6; }
+  .term.out { animation: termOut .35s steps(4) forwards; }
+  @keyframes termIn {
+    0% { transform: scaleY(0.02) scaleX(.3); opacity: 0; }
+    50% { transform: scaleY(0.02) scaleX(1); opacity: 1; }
+    100% { transform: none; }
+  }
+  @keyframes termOut {
+    0%   { clip-path: inset(0 0 0 0); transform: none; }
+    30%  { clip-path: inset(20% 0 40% 0); transform: translateX(-4%); filter: hue-rotate(90deg); }
+    60%  { clip-path: inset(60% 0 10% 0); transform: translateX(4%); }
+    100% { clip-path: inset(50% 0 50% 0); opacity: 0; }
+  }
+
+  /* ---------- 올클리어 배너 ---------- */
+  .banner {
+    position: absolute; z-index: 24; left: 0; width: 86%; top: 45%;
+    text-align: center; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(0,0,0,.88) 15%, rgba(0,0,0,.88) 85%, transparent);
+    padding: 3cqw 0;
+    animation: bannerIn .5s steps(4) both;
+  }
+  .banner .t1 {
+    font-size: 8cqw; color: var(--g2); letter-spacing: .6cqw;
+    text-shadow: 0 0 2cqw var(--g), -0.5cqw 0 #ff2e6d, 0.5cqw 0 #2ee8ff;
+    animation: bannerGlitch 2.2s steps(1) infinite;
+  }
+  .banner .t2 { font-size: 3cqw; color: var(--g3); margin-top: 1cqw; }
+  .banner.out { animation: bannerOut .5s steps(4) forwards; }
+  @keyframes bannerIn  { 0% { clip-path: inset(50% 0 50% 0); } 100% { clip-path: inset(0 0 0 0); } }
+  @keyframes bannerOut { 0% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(50% 0 50% 0); opacity: 0; } }
+  @keyframes bannerGlitch {
+    0%, 88%, 100% { transform: none; text-shadow: 0 0 2cqw var(--g); }
+    90% { transform: translateX(-2%) skewX(8deg); text-shadow: -1cqw 0 #ff2e6d, 1cqw 0 #2ee8ff; }
+    94% { transform: translateX(2%); text-shadow: 1cqw 0 #ff2e6d, -1cqw 0 #2ee8ff; }
+  }
+
+  /* 올클리어: 도장이 순서대로 반짝 */
+  .card.allclear .stamp { animation: glow 2.8s ease-in-out infinite, wave 2.4s ease-in-out infinite; }
+  @keyframes wave {
+    0%, 80%, 100% { filter: none; }
+    10% { filter: brightness(1.8) drop-shadow(0 0 2cqw var(--g)); }
+  }
+
+  /* ---------- 상태줄 ---------- */
   .status {
-    position: absolute;
+    position: absolute; z-index: 6;
     left: 7.02%; top: 92.11%;
     width: 67.23%; height: 4.30%;
     background: #152412;
@@ -60,29 +283,42 @@
     font-size: 2.55cqw; line-height: 1.35;
     white-space: nowrap; overflow: hidden;
   }
-  .status .hl   { color: #c6ff9e; text-shadow: 0 0 1cqw #5dff2e; }
-  .status .warn { color: #ffd84a; }
-  .blink { animation: blink 1s steps(1) infinite; }
+  .hl   { color: var(--g2); text-shadow: 0 0 1cqw var(--g); }
+  .warn { color: #ffd84a; }
+  .status .blk  { display: inline-block; }
+  .status .blk.fill { animation: fill .25s ease-out both; }
+  @keyframes fill { from { transform: scale(2); opacity: 0; } to { transform: none; opacity: 1; } }
+  .cursor { animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+    .scanbar, .slice { display: none; }
+  }
 </style>
 </head>
 <body>
   <div class="card" id="card">
+    <canvas id="rain"></canvas>
+    <div class="slice r" id="sliceR"></div>
+    <div class="slice b" id="sliceB"></div>
+    <div class="scanbar"></div>
+    <div class="flash" id="flash"></div>
+    <div class="prompt"><span id="cmd"></span><span class="cur"></span></div>
     <div class="status">
-      <div id="line1">&gt; status : waiting for stamps...</div>
-      <div id="line2">&gt; progress : [ . . . . . . ] 0/6</div>
+      <div id="line1">&gt; status : </div>
+      <div id="line2">&gt; progress : </div>
     </div>
   </div>
 
 <script>
   // ===== 설정 =====
-  const KEY = "wanttogozip";         // 직원 QR 주소에 붙는 암호 (?k=이 값)  ← 꼭 바꾸기!
-  const COOLDOWN_SEC = 0;           // 연속 적립 방지 (초)
+  const KEY = "festival2026";         // 직원 QR 주소에 붙는 암호 (?k=이 값)  ← 꼭 바꾸기!
+  const COOLDOWN_SEC = 120;           // 연속 적립 방지 (초)
   const COOKIE_DAYS = 3;              // 쿠키 유지 기간
   // ================
 
   const TOTAL = 6;
-  // 이미지 속 6칸 위치 (left%, top%)
   const SLOTS = [
     [11.49, 34.23], [45.00, 34.23],
     [11.49, 53.05], [45.00, 53.05],
@@ -97,11 +333,15 @@
     document.cookie = name + "=" + encodeURIComponent(value) +
       "; max-age=" + (COOKIE_DAYS * 86400) + "; path=/; SameSite=Lax";
   }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pad = n => String(n).padStart(2, "0");
 
+  // ---------- 적립 처리 ----------
   let count = Math.min(TOTAL, parseInt(getCookie("stamps") || "0", 10) || 0);
   const last = parseInt(getCookie("lastStamp") || "0", 10) || 0;
-  let justAdded = false;
-  let statusHTML = "&gt; status : waiting for stamps<span class='blink'>...</span>";
+  let justAdded = false, cooldownLeft = 0;
+  let status = { text: "waiting for stamps...", cls: "" };
 
   const params = new URLSearchParams(location.search);
   if (params.get("k") === KEY) {
@@ -110,38 +350,260 @@
     if (count >= TOTAL) {
       // 이미 다 모음
     } else if (left > 0) {
-      statusHTML = "&gt; status : <span class='warn'>cooldown... " + left + "초 뒤 다시</span>";
+      cooldownLeft = left;
+      status = { text: "cooldown... " + left + "초 뒤 다시", cls: "warn" };
     } else {
       count++;
       setCookie("stamps", count);
       setCookie("lastStamp", now);
       justAdded = true;
-      statusHTML = "&gt; status : <span class='hl'>stamp compiled! ✓</span>";
+      status = { text: "stamp compiled! ✓", cls: "hl" };
     }
-    // 새로고침으로 또 찍히지 않게 주소에서 암호 제거
     history.replaceState(null, "", location.pathname);
   }
-  if (count >= TOTAL) {
-    statusHTML = "&gt; status : <span class='hl'>ALL CLEAR! 부스에 보여주세요</span>";
-  }
+  if (count >= TOTAL) status = { text: "ALL CLEAR! 부스에 보여주세요", cls: "hl" };
 
-  // 스탬프 그리기
+  // ---------- 칸 만들기 ----------
   const card = document.getElementById("card");
-  SLOTS.forEach(([x, y], i) => {
+  const slots = SLOTS.map(([x, y], i) => {
     const s = document.createElement("div");
     s.className = "slot";
     s.style.left = x + "%";
     s.style.top = y + "%";
-    s.innerHTML = "<div class='stamp'><span class='big'>CLEAR</span><span class='small'>build success</span></div>";
-    if (i < count) s.classList.add("on");
-    if (justAdded && i === count - 1) s.classList.add("new");
+    s.innerHTML = "<div class='laser'></div><div class='stamp'><span class='big'>CLEAR</span><span class='small'>build success</span></div>";
     card.appendChild(s);
+    return s;
   });
+  const shown = justAdded ? count - 1 : count;
+  for (let i = 0; i < shown; i++) slots[i].classList.add("on");
 
-  // 상태줄
-  const bar = Array.from({ length: TOTAL }, (_, i) => i < count ? "<span class='hl'>■</span>" : ".").join(" ");
-  document.getElementById("line1").innerHTML = statusHTML;
-  document.getElementById("line2").innerHTML = "&gt; progress : [ " + bar + " ] " + count + "/" + TOTAL;
+  function markNext() {
+    slots.forEach(s => s.classList.remove("next"));
+    if (count < TOTAL) slots[count].classList.add("next");
+  }
+
+  // ---------- 이펙트 도구 ----------
+  function bits(parent, n, opt = {}) {
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement("span");
+      b.className = "bit";
+      b.textContent = Math.random() < .5 ? "0" : "1";
+      const ang = Math.random() * Math.PI * 2;
+      const dist = rand(opt.min ?? 12, opt.max ?? 34);
+      if (opt.x != null) { b.style.setProperty("--x", opt.x + "px"); b.style.setProperty("--y", opt.y + "px"); }
+      if (opt.fs) b.style.setProperty("--fs", opt.fs);
+      if (opt.dur) b.style.setProperty("--dur", opt.dur);
+      b.style.setProperty("--dx", Math.cos(ang) * dist + "cqw");
+      b.style.setProperty("--dy", Math.sin(ang) * dist + "cqw");
+      b.style.setProperty("--r", rand(-180, 180) + "deg");
+      b.style.animationDelay = rand(0, 80) + "ms";
+      parent.appendChild(b);
+      setTimeout(() => b.remove(), 1200);
+    }
+  }
+  function flash(err) {
+    const f = document.getElementById("flash");
+    f.classList.toggle("err", !!err);
+    f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  }
+  function shake() { card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); }
+
+  function burst(slot) {
+    ["ring", "ring r2"].forEach(c => {
+      const r = document.createElement("div"); r.className = c; slot.appendChild(r);
+      setTimeout(() => r.remove(), 1000);
+    });
+    bits(slot, 26);
+    flash(); shake();
+    if (navigator.vibrate) navigator.vibrate([40, 30, 90]);
+  }
+
+  // 랜덤 글리치 조각 (몇 초마다 한 번씩 화면이 찢어짐)
+  async function glitchLoop() {
+    const r = document.getElementById("sliceR"), b = document.getElementById("sliceB");
+    while (true) {
+      await sleep(rand(2500, 6000));
+      for (let k = 0; k < 3; k++) {
+        const t = rand(0, 85), h = rand(2, 10);
+        r.style.clipPath = b.style.clipPath = `inset(${t}% 0 ${100 - t - h}% 0)`;
+        r.style.transform = `translateX(${rand(-3, 3)}%)`;
+        b.style.transform = `translateX(${rand(-3, 3)}%)`;
+        r.style.opacity = b.style.opacity = .55;
+        await sleep(rand(40, 90));
+      }
+      r.style.opacity = b.style.opacity = 0;
+    }
+  }
+
+  // "> _" 자리에 명령어 타이핑
+  async function promptLoop() {
+    const el = document.getElementById("cmd");
+    const cmds = count >= TOTAL
+      ? ["echo ALL CLEAR", "./claim_reward", "cat congrats.txt", "exit 0"]
+      : ["dotnet build", "./compile --stamp", "run game_" + pad(count + 1) + ".exe", "git commit -m \"clear\"", "ls ./stamps", "csc Program.cs"];
+    let i = 0;
+    while (true) {
+      const c = cmds[i++ % cmds.length];
+      for (const ch of c) { el.textContent += ch; await sleep(rand(45, 110)); }
+      await sleep(1800);
+      while (el.textContent.length) { el.textContent = el.textContent.slice(0, -1); await sleep(25); }
+      await sleep(500);
+    }
+  }
+
+  // 컴파일 터미널 연출
+  async function compilePopup(n) {
+    const t = document.createElement("div");
+    t.className = "term";
+    t.innerHTML = `<div class="bar"><span>TERMINAL — stage_${pad(n)}</span><span>■ □ ×</span></div><div class="body"></div>`;
+    card.appendChild(t);
+    const body = t.querySelector(".body");
+    const line = async (html, speed = 18) => {
+      const d = document.createElement("div"); body.appendChild(d);
+      const tmp = document.createElement("div"); tmp.innerHTML = html;
+      const txt = tmp.textContent;
+      for (let i = 1; i <= txt.length; i++) { d.textContent = txt.slice(0, i); await sleep(speed); }
+      d.innerHTML = html;
+      return d;
+    };
+    await sleep(200);
+    await line(`&gt; csc stage_${pad(n)}.cs`, 30);
+    await sleep(120);
+    const p = await line(`<span class="dim">Compiling...</span>`);
+    const W = 14;
+    for (let k = 0; k <= W; k++) {
+      p.innerHTML = `<span class="dim">Compiling</span> [${"█".repeat(k)}${"░".repeat(W - k)}] ${Math.round(k / W * 100)}%`;
+      await sleep(rand(25, 70));
+    }
+    await line(`<span class="ok">Build succeeded.</span>`, 22);
+    await line(`<span class="dim">    0 Warning(s)  0 Error(s)</span>`, 10);
+    await sleep(450);
+    t.classList.add("out");
+    setTimeout(() => t.remove(), 400);
+    await sleep(250);
+  }
+
+  async function errorPopup(sec) {
+    const t = document.createElement("div");
+    t.className = "term err";
+    t.innerHTML = `<div class="bar"><span>TERMINAL — error</span><span>■ □ ×</span></div><div class="body"></div>`;
+    card.appendChild(t);
+    const body = t.querySelector(".body");
+    body.innerHTML = `&gt; ./compile --stamp\n\nerror CS0429: cooldown active\n  다시 시도까지 ${sec}초 남음\n\n<span class="dim">Build FAILED.</span>`;
+    flash(true); shake();
+    if (navigator.vibrate) navigator.vibrate([120]);
+    await sleep(2200);
+    t.classList.add("out");
+    setTimeout(() => t.remove(), 400);
+  }
+
+  async function allClearBanner() {
+    const b = document.createElement("div");
+    b.className = "banner";
+    b.innerHTML = `<div class="t1">ALL CLEAR</div><div class="t2">&gt; 6/6 stages compiled successfully_</div>`;
+    card.appendChild(b);
+    flash(); shake();
+    bits(card, 50, { x: card.clientWidth * .43, y: card.clientHeight * .5, min: 20, max: 60, fs: "3.6cqw", dur: "1.4s" });
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 200]);
+    await sleep(2800);
+    b.classList.add("out");
+    setTimeout(() => b.remove(), 600);
+  }
+
+  async function typeStatus() {
+    const l1 = document.getElementById("line1");
+    l1.innerHTML = "&gt; status : <span class='" + status.cls + "'></span><span class='cursor'>█</span>";
+    const span = l1.querySelector("span");
+    for (const ch of status.text) { span.textContent += ch; await sleep(35); }
+  }
+
+  async function drawProgress(animateLast) {
+    const l2 = document.getElementById("line2");
+    l2.innerHTML = "&gt; progress : [ " +
+      Array.from({ length: TOTAL }, () => "<span class='blk'>.</span>").join(" ") +
+      " ] <span id='num'>0</span>/" + TOTAL;
+    const blks = l2.querySelectorAll(".blk");
+    const num = l2.querySelector("#num");
+    for (let i = 0; i < count; i++) {
+      if (animateLast && i === count - 1) await sleep(250);
+      blks[i].textContent = "■";
+      blks[i].classList.add("hl", "fill");
+      num.textContent = i + 1;
+      await sleep(90);
+    }
+  }
+
+  function startRain() {
+    const cv = document.getElementById("rain");
+    const ctx = cv.getContext("2d");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let cols, drops, fs;
+    function size() {
+      cv.width = card.clientWidth * dpr;
+      cv.height = card.clientHeight * dpr;
+      fs = Math.round(cv.width / 32);
+      cols = Math.floor(cv.width / fs);
+      drops = Array.from({ length: cols }, () => Math.random() * -40);
+    }
+    size(); addEventListener("resize", size);
+    cv.classList.add("on");
+    let lastT = 0;
+    (function tick(t) {
+      requestAnimationFrame(tick);
+      if (t - lastT < 50) return; lastT = t;
+      ctx.fillStyle = "rgba(0,0,0,0.12)";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.font = fs + "px monospace";
+      for (let i = 0; i < cols; i++) {
+        ctx.fillStyle = Math.random() < .1 ? "#c6ff9e" : "#5dff2e";
+        ctx.fillText(Math.random() < .5 ? "0" : "1", i * fs, drops[i] * fs);
+        if (drops[i] * fs > cv.height && Math.random() > .97) drops[i] = 0;
+        drops[i]++;
+      }
+    })(0);
+  }
+
+  // 화면 아무 데나 탭하면 0/1이 튐, 도장을 탭하면 지직
+  card.addEventListener("pointerdown", e => {
+    const rc = card.getBoundingClientRect();
+    bits(card, 8, { x: e.clientX - rc.left, y: e.clientY - rc.top, min: 4, max: 10, fs: "2.4cqw", dur: ".6s" });
+    const s = e.target.closest(".slot.on");
+    if (s) {
+      s.classList.remove("tap"); void s.offsetWidth; s.classList.add("tap");
+      if (navigator.vibrate) navigator.vibrate(15);
+    }
+  });
+  slots.forEach(s => s.addEventListener("animationend", e => { if (e.animationName === "tapglitch") s.classList.remove("tap"); }));
+
+  // ---------- 실행 순서 ----------
+  (async function run() {
+    markNext();
+    glitchLoop();
+    await sleep(750);                       // 부팅 글리치 끝날 때까지
+
+    if (justAdded) {
+      await compilePopup(count);
+      const s = slots[count - 1];
+      s.classList.remove("next");
+      s.classList.add("on", "new");
+      burst(s);
+      await sleep(350);
+      markNext();
+    } else if (cooldownLeft) {
+      errorPopup(cooldownLeft);
+    }
+    promptLoop();
+    typeStatus();
+    await drawProgress(justAdded);
+
+    if (count >= TOTAL) {
+      await sleep(300);
+      card.classList.add("allclear");
+      slots.forEach((s, i) => s.querySelector(".stamp").style.animationDelay = "0s, " + (i * 0.25) + "s");
+      startRain();
+      if (justAdded) allClearBanner();
+    }
+  })();
 </script>
 </body>
 </html>
