@@ -313,8 +313,9 @@
 
 <script>
   // ===== 설정 =====
-  const KEY = "festival2026";         // 직원 QR 주소에 붙는 암호 (?k=이 값)  ← 꼭 바꾸기!
-  const COOLDOWN_SEC = 120;           // 연속 적립 방지 (초)
+  const KEY = "wanttogozip";          // 직원 QR 주소에 붙는 암호 (?k=이 값)
+  const ALLOW_RESET = true;           // 주소에 ?reset 붙이면 초기화 (축제 땐 false 추천)
+  const COOLDOWN_SEC = 0;           // 연속 적립 방지 (초)
   const COOKIE_DAYS = 3;              // 쿠키 유지 기간
   // ================
 
@@ -338,13 +339,24 @@
   const pad = n => String(n).padStart(2, "0");
 
   // ---------- 적립 처리 ----------
+  const params = new URLSearchParams(location.search);
+  let didReset = false, badKey = false;
+  if (ALLOW_RESET && params.has("reset")) {
+    setCookie("stamps", 0);
+    setCookie("lastStamp", 0);
+    didReset = true;
+  }
+
   let count = Math.min(TOTAL, parseInt(getCookie("stamps") || "0", 10) || 0);
   const last = parseInt(getCookie("lastStamp") || "0", 10) || 0;
   let justAdded = false, cooldownLeft = 0;
   let status = { text: "waiting for stamps...", cls: "" };
+  if (didReset) status = { text: "stamps reset. 0/6", cls: "warn" };
 
-  const params = new URLSearchParams(location.search);
-  if (params.get("k") === KEY) {
+  if (params.has("k") && params.get("k") !== KEY) badKey = true;
+  if (didReset || badKey) history.replaceState(null, "", location.pathname);
+
+  if (!didReset && params.get("k") === KEY) {
     const now = Date.now();
     const left = Math.ceil((last + COOLDOWN_SEC * 1000 - now) / 1000);
     if (count >= TOTAL) {
@@ -483,13 +495,13 @@
     await sleep(250);
   }
 
-  async function errorPopup(sec) {
+  async function errorPopup(sec, msg) {
     const t = document.createElement("div");
     t.className = "term err";
     t.innerHTML = `<div class="bar"><span>TERMINAL — error</span><span>■ □ ×</span></div><div class="body"></div>`;
     card.appendChild(t);
     const body = t.querySelector(".body");
-    body.innerHTML = `&gt; ./compile --stamp\n\nerror CS0429: cooldown active\n  다시 시도까지 ${sec}초 남음\n\n<span class="dim">Build FAILED.</span>`;
+    body.innerHTML = msg || `&gt; ./compile --stamp\n\nerror CS0429: cooldown active\n  다시 시도까지 ${sec}초 남음\n\n<span class="dim">Build FAILED.</span>`;
     flash(true); shake();
     if (navigator.vibrate) navigator.vibrate([120]);
     await sleep(2200);
@@ -591,6 +603,15 @@
       markNext();
     } else if (cooldownLeft) {
       errorPopup(cooldownLeft);
+    } else if (badKey) {
+      errorPopup(0, `&gt; ./compile --stamp\n\nerror CS0103: invalid key\n  QR 암호가 맞지 않아요\n\n<span class="dim">Build FAILED.</span>`);
+    } else if (didReset) {
+      const t = document.createElement("div");
+      t.className = "term";
+      t.innerHTML = `<div class="bar"><span>TERMINAL — reset</span><span>■ □ ×</span></div><div class="body">&gt; rm -rf ./stamps\n\n<span class="ok">stamps cleared.</span>\n<span class="dim">    0/6</span></div>`;
+      card.appendChild(t);
+      flash(); shake();
+      setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 1800);
     }
     promptLoop();
     typeStatus();
